@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -172,6 +174,8 @@ fun Grove(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
     fun again() { round = Orchard((System.nanoTime() % 100000).toInt() + 1); score = 0; row = 0; secs = ROUND / TICKS; shown = false; fresh = false; held = false; want[0] = Float.NaN; marks.fill(-9f); tell?.invoke("again"); beat++ }
 
     BackHandler(sheet == "rules") { sheet = "" }
+    // In a round, going back (a swipe in from the edge of the screen, with a finger meant for the basket) holds it; once more, held, leaves.
+    BackHandler(sheet == "" && began && !over && !held) { hold() }
 
     Box(Modifier.fillMaxSize()) {
         // The field takes the whole screen. The basket goes to where the finger is, across; the finger that came down last counts.
@@ -179,6 +183,8 @@ fun Grove(best: Best, sound: Sounds, soundOn: Boolean, setSound: () -> Unit, sav
         val top = with(density) { WindowInsets.safeDrawing.getTop(this) + 84.dp.toPx() }; val foot = with(density) { WindowInsets.safeDrawing.getBottom(this).toFloat() }
         Canvas(
             Modifier.fillMaxSize()
+                // (The lowest part of the screen, where the finger is, is kept from the system's edge gestures, as far as the system allows.)
+                .systemGestureExclusion { c -> with(density) { Rect(0f, c.size.height - foot - 200.dp.toPx(), c.size.width.toFloat(), c.size.height - foot) } }
                 .then(if (tell == null) Modifier else Modifier.onGloballyPositioned { c -> c.boundsInWindow().let { r -> Lay(r.size, top, r.height - foot).let { tell("field ${(r.left + it.left).toInt()} ${(r.top + it.y(0f)).toInt()} ${(r.left + it.left + it.wide).toInt()} ${(r.top + it.y(100f)).toInt()}") } } })
                 .semantics {
                     contentDescription = "감나무 아래"

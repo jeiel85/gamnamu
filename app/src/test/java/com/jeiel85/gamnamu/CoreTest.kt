@@ -74,18 +74,32 @@ class CoreTest {
         assertEquals(listOf(IN, PRICKED, DOWN, IN, DOWN, PRICKED, PRICKED), o.fate.toList())
         assertEquals(3, o.stung); assertEquals(0, o.score); assertEquals(1, o.share); assertEquals(0, o.streak); assertEquals(1, o.longest)
         // (3 for the soft one, 2 off, 1 on, 2 off leaves none, and less than none there is not.)
+
+        // What a burr takes, and for exactly how long nothing is held: the tick the smart is over, a fruit stays in again.
+        val p = Orchard(listOf(fruit(50f, 110, HONGSI), Drop(BURR, 50f, 20, 100), fruit(50f, 120 + OUCH - 1), fruit(50f, 120 + OUCH))); p.go()
+        while (p.tick < 120) p.tick(Float.NaN); assertEquals(WORTH[HONGSI] - STING, p.score); assertEquals(OUCH, p.ouch)
+        while (p.tick < 120 + OUCH) p.tick(Float.NaN); assertEquals(listOf(IN, PRICKED, UP, IN), p.fate.toList()); assertEquals(WORTH[HONGSI] - STING + 1, p.score); assertEquals(0, p.ouch)
+        // A burr alone ends the row: the fruit after it, caught, is the first of a new one.
+        val q = Orchard(listOf(fruit(50f, 110), Drop(BURR, 50f, 30, 100), fruit(50f, 170))); q.go(); while (q.tick < 200) q.tick(Float.NaN)
+        assertEquals(listOf(IN, PRICKED, IN), q.fate.toList()); assertEquals(1, q.streak); assertEquals(1, q.longest)
     }
 
     @Test fun `leaves do nothing, wherever they come down`() {
         val o = Orchard(listOf(Drop(LEAF, 50f, 0, 100), fruit(50f, 120), Drop(LEAF, 10f, 50, 100))); o.go(); val did = ArrayList<Int>()
         while (o.tick < 400) { val d = o.tick(Float.NaN); if (d != 0) did += d }
-        assertEquals(listOf(CAUGHT), did); assertEquals(1, o.score); assertEquals(1, o.streak); assertEquals(0, o.share); assertEquals(IN, o.fate[1]); assertTrue(o.fate[0] != UP && o.fate[2] == DOWN)
+        assertEquals(listOf(CAUGHT), did); assertEquals(1, o.score); assertEquals(1, o.streak); assertEquals(0, o.share); assertEquals(IN, o.fate[1])
+        // The one that came down on the basket is gone with it; the other lies on the ground.
+        assertEquals(AWAY, o.fate[0]); assertEquals(DOWN, o.fate[2])
     }
 
     @Test fun `every tenth fruit caught in a row is worth more`() {
         val o = Orchard((0 until 25).map { fruit(50f, 110 + it * 20) }); o.go(); val rows = ArrayList<Int>()
         while (o.tick < 700) if (o.tick(Float.NaN) and ROWED != 0) rows += o.caught
         assertEquals(listOf(10, 20), rows); assertEquals(25 + 2 * BONUS, o.score); assertEquals(25, o.longest)
+        // In a row: a fruit missed on the way starts the count again (the sixth here is out of reach; the tenth after it is the fifteenth caught).
+        val m = Orchard((0 until 16).map { fruit(if (it == 5) 80f else 50f, 110 + it * 20) }); m.go(); val after = ArrayList<Int>()
+        while (m.tick < 520) if (m.tick(Float.NaN) and ROWED != 0) after += m.caught
+        assertEquals(listOf(15), after); assertEquals(15 + BONUS, m.score); assertEquals(1, m.share); assertEquals(10, m.longest)
     }
 
     @Test fun `a basket that makes for each fruit in turn misses none and touches no burr, in any round`() {

@@ -146,13 +146,15 @@ while not log.said("over", t0) and time.time() - t0 < 200: a = (20, 50, 80, 35, 
 over = log.wait("over", 5, t0); check(over is not None, f"the minute is over: {over}"); score, caught, share, stung, longest = (int(v) for v in over[1:])
 catches = log.said("catch", t0); soft = sum(1 for w in catches if w[1] == "1"); rows = len(log.said("row", t0))
 check(len(catches) == caught and len(log.said("miss", t0)) == share and len(log.said("sting", t0)) == stung and caught + share >= 55, f"{caught} caught, {share} left to the magpie, {stung} burrs: as they were told on the way")
+# (How many a blind to-and-fro catches is not known before it has been run once: at least something must have fallen in.)
+check(caught >= 1, f"something was caught: {caught}")
 check(score <= caught + 2 * soft + 5 * rows and score >= caught + 2 * soft + 5 * rows - 2 * stung and longest <= caught, f"{score} points for {caught} fruits ({soft} soft), {rows} rows of ten and {stung} burrs")
 secs = [int(w[1]) for w in log.said("sec", t0)]; check(secs == sorted(secs, reverse=True) and len(set(secs)) >= 55 and secs[-1] <= 1, f"the seconds were counted down: {secs[:3]} … {secs[-3:]}")
 check(lambda: (grove() or {}).get("panel") == "end", "the end panel comes up"); g = grove(); shot("5-end")
 check(named(f"{score}점", g["xml"]) and g["score"] == score and g["secs"] == 0 and named(f"받은 감 {caught}개 (홍시 {soft}개)", g["xml"]) and named(f"까치밥 {share}개", g["xml"]) and named(f"밤송이 {stung}번", g["xml"]) and named(f"가장 길게 이어 받은 감 {longest}개", g["xml"]) and named(f"최고 {score}점", g["xml"]) and not named("새 기록", g["xml"]), "the panel says how the round went; a first round beats nothing")
 check(lambda: saved() == (score, 1, longest), f"written down")
 # A press beside the panel does nothing any more.
-t = time.time(); tap(px(15)); time.sleep(1); check(not log.said("go", t) and (grove() or {}).get("panel") == "end", "after the end a press on the field does nothing")
+t = time.time(); tap(px(15)); time.sleep(1.5); check(not [w for w in HAPPENED if w != "again" and log.said(w, t)] and (grove() or {}).get("panel") == "end", "after the end a press on the field does nothing")
 t = time.time(); tap(find("다시 하기", g["xml"])); check(log.wait("again", 5, t) is not None, "again"); g = grove()
 check(g is not None and g["panel"] is None and g["score"] == 0 and g["secs"] == 60 and named(HINT, g["xml"], starts=True) and named(f"최고 {score}", g["xml"]), "a new round waits, the best stays at the top")
 
@@ -168,7 +170,7 @@ sh("settings put system font_scale 1.0"); time.sleep(1); start(); log.take(); BO
 # The release build says nothing to the log: a round is set off, let run for a while, and held by the rules to read its clock.
 adb("uninstall", PKG); adb("install", "-r", RELEASE); PKG = "com.jeiel85.gamnamu"
 g = start(); check(g["score"] == 0 and g["secs"] == 60 and named(HINT, g["xml"], starts=True), "the release build opens on a new round")
-log.box = BOX; drag(50, 20, 1.2); time.sleep(4); tap(find("놀이 방법", g["xml"])); check(lambda: (grove() or {}).get("panel") == "rules", "the release build's rules open in a round"); g = grove(); shot("9-release")
+log.box = BOX; t = time.time(); drag(50, 20, 1.2); time.sleep(4); check(not [w for w in HAPPENED if log.said(w, t)], "the release build writes nothing to the log"); tap(find("놀이 방법", g["xml"])); check(lambda: (grove() or {}).get("panel") == "rules", "the release build's rules open in a round"); g = grove(); shot("9-release")
 check(g["secs"] <= 56, f"the release build's clock runs: {g['secs']} seconds left")
 # (Only this app's crashes: another app of the emulator may well have crashed meanwhile.)
 crashes = adb("logcat", "-b", "crash", "-d"); bad = [l for l in crashes.splitlines() if "com.jeiel85.gamnamu" in l]
